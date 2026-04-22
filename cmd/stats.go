@@ -222,12 +222,6 @@ var statsCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		fmt.Printf("找到 %d 个 sa 文件:\n", len(files))
-		for _, f := range files {
-			fmt.Printf("  - %s\n", f)
-		}
-		fmt.Println()
-
 		// 处理每个文件
 		results := make([]*SARFileResult, 0, len(files))
 		for _, file := range files {
@@ -293,8 +287,6 @@ func findSAFiles(dir string) ([]string, error) {
 
 func processSAFile(filePath string) *SARFileResult {
 	fileName := filepath.Base(filePath)
-	fmt.Printf("处理文件: %s\n", fileName)
-
 	result := &SARFileResult{
 		FileName: fileName,
 		Disk:     make(map[string]*DiskStats),
