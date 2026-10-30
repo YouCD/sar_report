@@ -1,191 +1,16 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/olekukonko/tablewriter"
 	"github.com/spf13/cobra"
+
+	"sar_report/sabin"
 )
-
-// SAR 数据结构定义
-type Sysstat struct {
-	Hosts []Host `json:"hosts"`
-}
-
-type Host struct {
-	Nodename     string      `json:"nodename"`
-	Sysname      string      `json:"sysname"`
-	Release      string      `json:"release"`
-	Machine      string      `json:"machine"`
-	NumberOfCPUs int         `json:"number-of-cpus"`
-	FileDate     string      `json:"file-date"`
-	FileUTCTime  string      `json:"file-utc-time"`
-	Timezone     string      `json:"timezone"`
-	Statistics   []Statistic `json:"statistics"`
-}
-
-type Statistic struct {
-	Timestamp Timestamp `json:"timestamp"`
-	Memory    *Memory   `json:"memory,omitempty"`
-	CPULoad   []CPULoad `json:"cpu-load,omitempty"`
-	Disk      []Disk    `json:"disk,omitempty"`
-	Network   *Network  `json:"network,omitempty"`
-	Queue     *Queue    `json:"queue,omitempty"`
-}
-
-type CPULoad struct {
-	CPU    string  `json:"cpu"`
-	User   float64 `json:"usr"`
-	Nice   float64 `json:"nice"`
-	System float64 `json:"sys"`
-	Iowait float64 `json:"iowait"`
-	Steal  float64 `json:"steal"`
-	Idle   float64 `json:"idle"`
-	Used   float64 `json:"-"`
-}
-
-type Timestamp struct {
-	Date     string `json:"date"`
-	Time     string `json:"time"`
-	TZ       string `json:"tz"`
-	Interval int    `json:"interval"`
-}
-
-type Memory struct {
-	Memfree         int     `json:"memfree"`
-	Avail           int     `json:"avail"`
-	Memused         int     `json:"memused"`
-	MemusedPercent  float64 `json:"memused-percent"`
-	Buffers         int     `json:"buffers"`
-	Cached          int     `json:"cached"`
-	Commit          int     `json:"commit"`
-	CommitPercent   float64 `json:"commit-percent"`
-	Active          int     `json:"active"`
-	Inactive        int     `json:"inactive"`
-	Dirty           int     `json:"dirty"`
-	Shared          int     `json:"shared"`
-	Swapfree        int     `json:"swapfree,omitempty"`
-	Swapused        int     `json:"swapused,omitempty"`
-	SwapusedPercent float64 `json:"swapused-percent,omitempty"`
-}
-
-type Disk struct {
-	DiskDevice  string  `json:"disk-device"`
-	TPS         float64 `json:"tps"`
-	RdSec       float64 `json:"rd_sec"`
-	WrSec       float64 `json:"wr_sec"`
-	DcSec       float64 `json:"dc_sec"`
-	RkB         float64 `json:"rkB"`
-	WkB         float64 `json:"wkB"`
-	DkB         float64 `json:"dkB"`
-	AvgrqSz     float64 `json:"avgrq-sz"`
-	AreqSz      float64 `json:"areq-sz"`
-	AvgquSz     float64 `json:"avgqu-sz"`
-	AquSz       float64 `json:"aqu-sz"`
-	Await       float64 `json:"await"`
-	UtilPercent float64 `json:"util-percent"`
-}
-
-type Network struct {
-	NetDev []NetDev `json:"net-dev"`
-}
-
-type NetDev struct {
-	Iface         string  `json:"iface"`
-	Rxpck         float64 `json:"rxpck"`
-	Txpck         float64 `json:"txpck"`
-	RxkB          float64 `json:"rxkB"`
-	TxkB          float64 `json:"txkB"`
-	Rxcmp         float64 `json:"rxcmp"`
-	Txcmp         float64 `json:"txcmp"`
-	Rxmcst        float64 `json:"rxmcst"`
-	IfutilPercent float64 `json:"ifutil-percent"`
-}
-
-type Queue struct {
-	RunqSz int     `json:"runq-sz"`
-	PlodSz int     `json:"plod-sz"`
-	Load1  float64 `json:"ldavg-1"`
-	Load5  float64 `json:"ldavg-5"`
-	Load15 float64 `json:"ldavg-15"`
-}
-
-// 统计结果结构
-type MemoryStats struct {
-	File           string
-	Date           string
-	MinMemUsedPct  float64
-	MaxMemUsedPct  float64
-	AvgMemUsedPct  float64
-	MinAvail       int
-	MaxAvail       int
-	AvgAvail       float64
-	MinSwapUsedPct float64
-	MaxSwapUsedPct float64
-	AvgSwapUsedPct float64
-	SampleCount    int
-}
-
-type DiskStats struct {
-	File         string
-	Date         string
-	Device       string
-	TotalReadKB  float64
-	TotalWriteKB float64
-	AvgTPS       float64
-	MaxUtil      float64
-	AvgUtil      float64
-	SampleCount  int
-}
-
-type NetworkStats struct {
-	File        string
-	Date        string
-	Iface       string
-	TotalRxKB   float64
-	TotalTxKB   float64
-	TotalRxPck  float64
-	TotalTxPck  float64
-	MaxUtil     float64
-	SampleCount int
-}
-
-type CPUStats struct {
-	File        string
-	Date        string
-	MinUser     float64
-	MaxUser     float64
-	AvgUser     float64
-	MinSystem   float64
-	MaxSystem   float64
-	AvgSystem   float64
-	MinIowait   float64
-	MaxIowait   float64
-	AvgIowait   float64
-	MinIdle     float64
-	MaxIdle     float64
-	AvgIdle     float64
-	MinUsed     float64
-	MaxUsed     float64
-	AvgUsed     float64
-	SampleCount int
-}
-
-type SARFileResult struct {
-	FileName string
-	Date     string
-	Host     string
-	Memory   *MemoryStats
-	CPU      *CPUStats
-	Disk     map[string]*DiskStats
-	Network  map[string]*NetworkStats
-}
 
 // 命令行参数
 var (
@@ -200,7 +25,13 @@ var (
 var statsCmd = &cobra.Command{
 	Use:   "stats",
 	Short: "统计 SAR 数据",
-	Long:  `统计指定目录下的所有 SAR 文件，生成内存、磁盘、网络统计报告。`,
+	Args:  cobra.ArbitraryArgs, // 位置参数用作磁盘设备/网卡接口名筛选
+	Long: `统计指定目录下的所有 SAR 文件，生成内存、CPU、磁盘、网络统计报告。
+
+支持按设备名筛选（与 sar 一致）：
+  stats --dir /var/log/sa -d sda sdb      只看 sda、sdb 两块磁盘
+  stats --dir /var/log/sa -n ens192       只看 ens192 网卡
+  stats --dir /var/log/sa -d nvme0n1      前缀匹配，含 nvme0n1p1/p2 等分区`,
 	Run: func(cmd *cobra.Command, args []string) {
 		// 如果没有指定任何统计类型，则显示全部
 		if !showMemory && !showCPU && !showDisk && !showNetwork {
@@ -236,7 +67,47 @@ var statsCmd = &cobra.Command{
 			return results[i].Date < results[j].Date
 		})
 
+		// 位置参数作为设备/接口名筛选（与 sar -d <dev> / sar -n DEV <iface> 一致）。
+		// 精确或前缀匹配；名字只会命中磁盘或网卡其中一个域，故同组参数可同时用于 -d 和 -n。
+		if len(args) > 0 {
+			match := func(name string) bool {
+				for _, f := range args {
+					if name == f || strings.HasPrefix(name, f) {
+						return true
+					}
+				}
+				return false
+			}
+			for _, r := range results {
+				for dev := range r.Disk {
+					if !match(dev) {
+						delete(r.Disk, dev)
+					}
+				}
+				for iface := range r.Network {
+					if !match(iface) {
+						delete(r.Network, iface)
+					}
+				}
+			}
+		}
+
 		// 输出统计报告
+		// 如果指定了输出文件，将 stdout 重定向到该文件
+		if outputFile != "" {
+			f, err := os.Create(outputFile)
+			if err != nil {
+				fmt.Printf("创建输出文件失败: %v\n", err)
+				os.Exit(1)
+			}
+			oldStdout := os.Stdout
+			os.Stdout = f
+			defer func() {
+				f.Close()
+				os.Stdout = oldStdout
+			}()
+		}
+
 		printReport(results)
 	},
 }
@@ -245,14 +116,14 @@ func init() {
 	rootCmd.AddCommand(statsCmd)
 
 	// 必需参数
-	statsCmd.Flags().StringVarP(&sarDir, "dir", "d", "/home/ycd/Downloads/pve/180", "SAR 文件目录")
+	statsCmd.Flags().StringVar(&sarDir, "dir", "/home/ycd/Downloads/pve/180", "SAR 文件目录")
 	statsCmd.Flags().StringVarP(&outputFile, "output", "o", "", "输出文件路径（可选，默认输出到终端）")
 
 	// 可选参数：统计类型
 	statsCmd.Flags().BoolVarP(&showMemory, "memory", "m", false, "只显示内存统计")
 	statsCmd.Flags().BoolVarP(&showCPU, "cpu", "c", false, "只显示CPU统计")
-	statsCmd.Flags().BoolVarP(&showDisk, "disk", "k", false, "只显示磁盘统计")
-	statsCmd.Flags().BoolVarP(&showNetwork, "network", "n", false, "只显示网络统计")
+	statsCmd.Flags().BoolVarP(&showDisk, "disk", "d", false, "只显示磁盘统计（与 sar -d 一致）；后可接设备名筛选，如 -d sda sdb")
+	statsCmd.Flags().BoolVarP(&showNetwork, "network", "n", false, "只显示网络统计；后可接接口名筛选，如 -n ens192")
 }
 
 func findSAFiles(dir string) ([]string, error) {
@@ -293,84 +164,56 @@ func processSAFile(filePath string) *SARFileResult {
 		Network:  make(map[string]*NetworkStats),
 	}
 
-	// 1. 获取内存统计
-	memData := runSadf(filePath, "-r")
-	if memData != nil {
-		result.Memory = parseMemoryStats(fileName, memData)
-		if result.Memory != nil {
-			result.Date = result.Memory.Date
-		}
+	// 原生解析 sa 二进制文件，一次读取得到全部统计（无 sadf 依赖）
+	memData, err := sabin.ParseFile(filePath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "警告: 解析 %s 失败: %v\n", fileName, err)
+		return result
 	}
-
-	// 2. 获取CPU统计
-	cpuData := runSadf(filePath, "-u", "ALL")
-	if cpuData != nil {
-		result.CPU = parseCPUStats(fileName, cpuData)
-		if result.CPU != nil && result.Date == "" {
-			result.Date = result.CPU.Date
-		}
-	}
-
-	// 3. 获取磁盘统计
-	diskData := runSadf(filePath, "-d")
-	if diskData != nil {
-		diskStats := parseDiskStats(fileName, diskData)
-		for k, v := range diskStats {
-			result.Disk[k] = v
-		}
-		if result.Date == "" && len(diskStats) > 0 {
-			for _, v := range diskStats {
-				result.Date = v.Date
-				break
-			}
-		}
-	}
-
-	// 4. 获取网络统计
-	netData := runSadf(filePath, "-n", "DEV")
-	if netData != nil {
-		netStats := parseNetworkStats(fileName, netData)
-		for k, v := range netStats {
-			result.Network[k] = v
-		}
-		if result.Date == "" && len(netStats) > 0 {
-			for _, v := range netStats {
-				result.Date = v.Date
-				break
-			}
-		}
-	}
-
-	// 获取主机名
-	if memData != nil && len(memData.Hosts) > 0 {
+	if len(memData.Hosts) > 0 {
 		result.Host = memData.Hosts[0].Nodename
+	}
+
+	// 1. 内存统计
+	result.Memory = parseMemoryStats(fileName, memData)
+	if result.Memory != nil {
+		result.Date = result.Memory.Date
+	}
+
+	// 2. CPU 统计
+	result.CPU = parseCPUStats(fileName, memData)
+	if result.CPU != nil && result.Date == "" {
+		result.Date = result.CPU.Date
+	}
+
+	// 3. 磁盘统计
+	diskStats := parseDiskStats(fileName, memData)
+	for k, v := range diskStats {
+		result.Disk[k] = v
+	}
+	if result.Date == "" && len(diskStats) > 0 {
+		for _, v := range diskStats {
+			result.Date = v.Date
+			break
+		}
+	}
+
+	// 4. 网络统计
+	netStats := parseNetworkStats(fileName, memData)
+	for k, v := range netStats {
+		result.Network[k] = v
+	}
+	if result.Date == "" && len(netStats) > 0 {
+		for _, v := range netStats {
+			result.Date = v.Date
+			break
+		}
 	}
 
 	return result
 }
 
-func runSadf(filePath string, args ...string) *Sysstat {
-	cmdArgs := append([]string{"-j", "--"}, args...)
-	cmdArgs = append(cmdArgs, filePath)
-
-	cmd := exec.Command("sadf", cmdArgs...)
-	output, err := cmd.Output()
-	if err != nil {
-		// 某些数据可能不存在，静默处理
-		return nil
-	}
-
-	var sysstat struct {
-		Sysstat Sysstat `json:"sysstat"`
-	}
-	if err := json.Unmarshal(output, &sysstat); err != nil {
-		return nil
-	}
-
-	return &sysstat.Sysstat
-}
-
-func parseMemoryStats(fileName string, data *Sysstat) *MemoryStats {
+func parseMemoryStats(fileName string, data *sabin.Sysstat) *MemoryStats {
 	if len(data.Hosts) == 0 || len(data.Hosts[0].Statistics) == 0 {
 		return nil
 	}
@@ -441,7 +284,7 @@ func parseMemoryStats(fileName string, data *Sysstat) *MemoryStats {
 	return stats
 }
 
-func parseCPUStats(fileName string, data *Sysstat) *CPUStats {
+func parseCPUStats(fileName string, data *sabin.Sysstat) *CPUStats {
 	if len(data.Hosts) == 0 || len(data.Hosts[0].Statistics) == 0 {
 		return nil
 	}
@@ -534,7 +377,7 @@ func parseCPUStats(fileName string, data *Sysstat) *CPUStats {
 	return stats
 }
 
-func parseDiskStats(fileName string, data *Sysstat) map[string]*DiskStats {
+func parseDiskStats(fileName string, data *sabin.Sysstat) map[string]*DiskStats {
 	result := make(map[string]*DiskStats)
 
 	if len(data.Hosts) == 0 {
@@ -544,19 +387,24 @@ func parseDiskStats(fileName string, data *Sysstat) map[string]*DiskStats {
 	for _, host := range data.Hosts {
 		for _, s := range host.Statistics {
 			for _, d := range s.Disk {
-				// 跳过 dev 开头的设备
-				if strings.HasPrefix(d.DiskDevice, "dev") {
+				// 规范化设备名：部分 sysstat 版本的设备名带 "dev" 前缀（如 devsda、devvda），
+				// 旧代码直接跳过，会导致这类机器上所有磁盘都被过滤掉，这里改为去掉前缀
+				devName := d.DiskDevice
+				if strings.HasPrefix(devName, "dev") && len(devName) > 3 {
+					devName = devName[3:]
+				}
+				if devName == "" {
 					continue
 				}
 
-				stats, exists := result[d.DiskDevice]
+				stats, exists := result[devName]
 				if !exists {
 					stats = &DiskStats{
 						File:   fileName,
 						Date:   s.Timestamp.Date,
-						Device: d.DiskDevice,
+						Device: devName,
 					}
-					result[d.DiskDevice] = stats
+					result[devName] = stats
 				}
 
 				stats.TotalReadKB += d.RkB
@@ -582,7 +430,7 @@ func parseDiskStats(fileName string, data *Sysstat) map[string]*DiskStats {
 	return result
 }
 
-func parseNetworkStats(fileName string, data *Sysstat) map[string]*NetworkStats {
+func parseNetworkStats(fileName string, data *sabin.Sysstat) map[string]*NetworkStats {
 	result := make(map[string]*NetworkStats)
 
 	if len(data.Hosts) == 0 {
@@ -623,251 +471,4 @@ func parseNetworkStats(fileName string, data *Sysstat) map[string]*NetworkStats 
 	}
 
 	return result
-}
-
-func printReport(results []*SARFileResult) {
-	fmt.Println()
-	fmt.Println("╔══════════════════════════════════════════════════════════════════════════════════════════════════════╗")
-	fmt.Println("║                                        SAR 数据统计报告                                              ║")
-	fmt.Println("╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝")
-
-	// 打印内存统计
-	if showMemory {
-		fmt.Println()
-		fmt.Println("【内存使用统计】")
-		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"文件", "日期", "最小%", "最大%", "平均%", "最小可用(MB)", "最大可用(MB)", "平均可用(MB)", "采样数"})
-		table.SetBorder(true)
-		table.SetRowLine(false)
-		table.SetHeaderColor(
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgCyanColor},
-		)
-
-		for _, r := range results {
-			if r.Memory != nil {
-				table.Append([]string{
-					r.FileName,
-					r.Memory.Date,
-					fmt.Sprintf("%.2f", r.Memory.MinMemUsedPct),
-					fmt.Sprintf("%.2f", r.Memory.MaxMemUsedPct),
-					fmt.Sprintf("%.2f", r.Memory.AvgMemUsedPct),
-					fmt.Sprintf("%.0f", float64(r.Memory.MinAvail)/1024),
-					fmt.Sprintf("%.0f", float64(r.Memory.MaxAvail)/1024),
-					fmt.Sprintf("%.0f", r.Memory.AvgAvail/1024),
-					fmt.Sprintf("%d", r.Memory.SampleCount),
-				})
-			}
-		}
-		table.Render()
-	}
-
-	// 打印CPU统计
-	if showCPU {
-		fmt.Println()
-		fmt.Println("【CPU 使用统计】")
-		table := tablewriter.NewWriter(os.Stdout)
-		table.SetHeader([]string{"文件", "日期", "用户%最小", "用户%最大", "用户%平均", "系统%最小", "系统%最大", "系统%平均", "IO等待%平均", "空闲%平均", "总使用%平均", "采样数"})
-		table.SetBorder(true)
-		table.SetRowLine(false)
-		table.SetHeaderColor(
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-			tablewriter.Colors{tablewriter.Bold, tablewriter.FgRedColor},
-		)
-
-		for _, r := range results {
-			if r.CPU != nil {
-				table.Append([]string{
-					r.FileName,
-					r.CPU.Date,
-					fmt.Sprintf("%.2f", r.CPU.MinUser),
-					fmt.Sprintf("%.2f", r.CPU.MaxUser),
-					fmt.Sprintf("%.2f", r.CPU.AvgUser),
-					fmt.Sprintf("%.2f", r.CPU.MinSystem),
-					fmt.Sprintf("%.2f", r.CPU.MaxSystem),
-					fmt.Sprintf("%.2f", r.CPU.AvgSystem),
-					fmt.Sprintf("%.2f", r.CPU.AvgIowait),
-					fmt.Sprintf("%.2f", r.CPU.AvgIdle),
-					fmt.Sprintf("%.2f", r.CPU.AvgUsed),
-					fmt.Sprintf("%d", r.CPU.SampleCount),
-				})
-			}
-		}
-		table.Render()
-	}
-
-	// 打印磁盘统计
-	if showDisk {
-		fmt.Println()
-		fmt.Println("【磁盘 I/O 统计】")
-
-		// 收集所有磁盘设备
-		allDevices := make(map[string]bool)
-		for _, r := range results {
-			for dev := range r.Disk {
-				allDevices[dev] = true
-			}
-		}
-
-		for dev := range allDevices {
-			fmt.Printf("\n设备: %s\n", dev)
-			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"文件", "日期", "总读取(MB)", "总写入(MB)", "平均TPS", "最大利用率%", "平均利用率%", "采样数"})
-			table.SetBorder(true)
-			table.SetRowLine(false)
-			table.SetHeaderColor(
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgGreenColor},
-			)
-
-			for _, r := range results {
-				if stats, ok := r.Disk[dev]; ok {
-					table.Append([]string{
-						stats.File,
-						stats.Date,
-						fmt.Sprintf("%.2f", stats.TotalReadKB/1024),
-						fmt.Sprintf("%.2f", stats.TotalWriteKB/1024),
-						fmt.Sprintf("%.2f", stats.AvgTPS),
-						fmt.Sprintf("%.2f", stats.MaxUtil),
-						fmt.Sprintf("%.2f", stats.AvgUtil),
-						fmt.Sprintf("%d", stats.SampleCount),
-					})
-				}
-			}
-			table.Render()
-		}
-	}
-
-	// 打印网络统计
-	if showNetwork {
-		fmt.Println()
-		fmt.Println("【网络流量统计】")
-
-		// 收集所有网络接口
-		allIfaces := make(map[string]bool)
-		for _, r := range results {
-			for iface := range r.Network {
-				allIfaces[iface] = true
-			}
-		}
-
-		for iface := range allIfaces {
-			fmt.Printf("\n接口: %s\n", iface)
-			table := tablewriter.NewWriter(os.Stdout)
-			table.SetHeader([]string{"文件", "日期", "总接收(MB)", "总发送(MB)", "总接收包", "总发送包", "最大利用率%", "采样数"})
-			table.SetBorder(true)
-			table.SetRowLine(false)
-			table.SetHeaderColor(
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-				tablewriter.Colors{tablewriter.Bold, tablewriter.FgMagentaColor},
-			)
-
-			for _, r := range results {
-				if stats, ok := r.Network[iface]; ok {
-					table.Append([]string{
-						stats.File,
-						stats.Date,
-						fmt.Sprintf("%.2f", stats.TotalRxKB/1024),
-						fmt.Sprintf("%.2f", stats.TotalTxKB/1024),
-						fmt.Sprintf("%.0f", stats.TotalRxPck),
-						fmt.Sprintf("%.0f", stats.TotalTxPck),
-						fmt.Sprintf("%.2f", stats.MaxUtil),
-						fmt.Sprintf("%d", stats.SampleCount),
-					})
-				}
-			}
-			table.Render()
-		}
-	}
-
-	// 打印汇总统计
-	fmt.Println()
-	fmt.Println("【汇总统计】")
-	summaryTable := tablewriter.NewWriter(os.Stdout)
-	summaryTable.SetHeader([]string{"项目", "值"})
-	summaryTable.SetBorder(true)
-	summaryTable.SetRowLine(false)
-	summaryTable.SetHeaderColor(
-		tablewriter.Colors{tablewriter.Bold, tablewriter.FgYellowColor},
-		tablewriter.Colors{tablewriter.Bold, tablewriter.FgYellowColor},
-	)
-
-	hostName := "未知"
-	if len(results) > 0 {
-		hostName = results[0].Host
-	}
-	summaryTable.Append([]string{"主机名", hostName})
-	summaryTable.Append([]string{"统计文件数", fmt.Sprintf("%d", len(results))})
-
-	if len(results) > 0 {
-		summaryTable.Append([]string{"统计日期范围", fmt.Sprintf("%s ~ %s", results[0].Date, results[len(results)-1].Date)})
-	}
-
-	// 计算总体内存统计
-	var totalMinMem, totalMaxMem, totalAvgMem float64
-	var memCount int
-	for _, r := range results {
-		if r.Memory != nil {
-			totalMinMem += r.Memory.MinMemUsedPct
-			totalMaxMem += r.Memory.MaxMemUsedPct
-			totalAvgMem += r.Memory.AvgMemUsedPct
-			memCount++
-		}
-	}
-	if memCount > 0 {
-		summaryTable.Append([]string{"平均内存使用率范围", fmt.Sprintf("%.2f%% ~ %.2f%% (平均 %.2f%%)",
-			totalMinMem/float64(memCount),
-			totalMaxMem/float64(memCount),
-			totalAvgMem/float64(memCount))})
-	}
-
-	// 计算总体CPU统计
-	var totalMinCPU, totalMaxCPU, totalAvgCPU float64
-	var cpuCount int
-	for _, r := range results {
-		if r.CPU != nil {
-			totalMinCPU += r.CPU.MinUsed
-			totalMaxCPU += r.CPU.MaxUsed
-			totalAvgCPU += r.CPU.AvgUsed
-			cpuCount++
-		}
-	}
-	if cpuCount > 0 {
-		summaryTable.Append([]string{"平均CPU使用率范围", fmt.Sprintf("%.2f%% ~ %.2f%% (平均 %.2f%%)",
-			totalMinCPU/float64(cpuCount),
-			totalMaxCPU/float64(cpuCount),
-			totalAvgCPU/float64(cpuCount))})
-	}
-
-	summaryTable.Render()
-	fmt.Println()
 }

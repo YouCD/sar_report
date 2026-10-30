@@ -31,7 +31,7 @@ run-dir:
 		echo "请指定目录: make run-dir DIR=/path/to/sar"; \
 		exit 1; \
 	fi
-	@go run main.go stats -d $(DIR)
+	@go run main.go stats --dir $(DIR)
 
 # 只显示内存统计
 .PHONY: memory
@@ -41,7 +41,7 @@ memory:
 # 只显示磁盘统计
 .PHONY: disk
 disk:
-	@go run main.go stats -k
+	@go run main.go stats -d
 
 # 只显示网络统计
 .PHONY: network
