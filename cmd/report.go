@@ -253,11 +253,13 @@ func printReport(results []*SARFileResult) {
 		}
 		if memCount > 0 {
 			avgMem := totalAvgMem / float64(memCount)
-			summaryTable.Append([]string{"平均内存使用率范围",
+			summaryTable.Append([]string{
+				"平均内存使用率范围",
 				degreeColor(avgMem, true).Sprintf("%.2f%% ~ %.2f%% (平均 %.2f%%)",
 					totalMinMem/float64(memCount),
 					totalMaxMem/float64(memCount),
-					avgMem)})
+					avgMem),
+			})
 		}
 	}
 
@@ -275,11 +277,13 @@ func printReport(results []*SARFileResult) {
 		}
 		if cpuCount > 0 {
 			avgCPU := totalAvgCPU / float64(cpuCount)
-			summaryTable.Append([]string{"平均CPU使用率范围",
+			summaryTable.Append([]string{
+				"平均CPU使用率范围",
 				degreeColor(avgCPU, true).Sprintf("%.2f%% ~ %.2f%% (平均 %.2f%%)",
 					totalMinCPU/float64(cpuCount),
 					totalMaxCPU/float64(cpuCount),
-					avgCPU)})
+					avgCPU),
+			})
 		}
 	}
 

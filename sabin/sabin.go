@@ -50,7 +50,8 @@ func (r *saReader) u32() uint32 {
 	r.off += 4
 	if r.swap {
 		return binary.LittleEndian.Uint32([]byte{
-			byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)})
+			byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v),
+		})
 	}
 	return v
 }
@@ -61,7 +62,8 @@ func (r *saReader) u64() uint64 {
 	if r.swap {
 		return binary.LittleEndian.Uint64([]byte{
 			byte(v >> 56), byte(v >> 48), byte(v >> 40), byte(v >> 32),
-			byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)})
+			byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v),
+		})
 	}
 	return v
 }
@@ -573,8 +575,10 @@ func diskName(d rawDisk, partMap map[string]string, extraNames [][]string, idx i
 	return fmt.Sprintf("blk%d:%d", d.major, d.minor)
 }
 
-var partitionCache map[string]string
-var partitionCacheLoaded bool
+var (
+	partitionCache       map[string]string
+	partitionCacheLoaded bool
+)
 
 // readProcPartitions 解析 /proc/partitions 建立 major:minor -> 设备名映射。
 func readProcPartitions() (map[string]string, error) {
